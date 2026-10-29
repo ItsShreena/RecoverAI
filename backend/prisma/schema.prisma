@@ -1,0 +1,220 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Merchant {
+  id            String         @id @default(cuid())
+  name          String
+  email         String         @unique
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  policies      AgentPolicy?
+  customers     Customer[]
+  recoveryCases RecoveryCase[]
+  transactions  Transaction[]
+
+  @@map("merchants")
+}
+
+model Customer {
+  id                 String          @id @default(cuid())
+  merchantId         String
+  name               String
+  email              String
+  phone              String?
+  segment            CustomerSegment @default(NEW)
+  totalPayments      Int             @default(0)
+  successfulPayments Int             @default(0)
+  failedPayments     Int             @default(0)
+  averageOrderValue  Decimal         @default(0) @db.Decimal(12, 2)
+  createdAt          DateTime        @default(now())
+  merchant           Merchant        @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  recoveryCases      RecoveryCase[]
+  transactions       Transaction[]
+
+  @@index([merchantId])
+  @@index([createdAt])
+  @@map("customers")
+}
+
+model Transaction {
+  id                String            @id @default(cuid())
+  merchantId        String
+  customerId        String
+  amount            Decimal           @db.Decimal(12, 2)
+  currency          String            @default("INR")
+  status            TransactionStatus @default(PENDING)
+  issueType         IssueType?
+  razorpayPaymentId String?
+  razorpayOrderId   String?
+  failureReason     String?
+  retryCount        Int               @default(0)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  recoveryCase      RecoveryCase?
+  customer          Customer          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  merchant          Merchant          @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@index([merchantId])
+  @@index([customerId])
+  @@index([status])
+  @@index([issueType])
+  @@index([createdAt])
+  @@map("transactions")
+}
+
+model RecoveryCase {
+  id                           String                 @id @default(cuid())
+  merchantId                   String
+  customerId                   String
+  transactionId                String                 @unique
+  amount                       Decimal                @db.Decimal(12, 2)
+  status                       RecoveryCaseStatus     @default(NEW)
+  /// 0-100 severity score. This is NOT a probability — see estimatedRecoveryProbability.
+  riskScore                    Int
+  /// 0-100. Estimated likelihood this case is successfully recovered.
+  estimatedRecoveryProbability Int
+  recommendedAction            RecommendedActionType?
+  issueType                    IssueType
+  createdAt                    DateTime               @default(now())
+  updatedAt                    DateTime               @updatedAt
+  agentDecisions               AgentDecision[]
+  auditLogs                    AuditLog[]
+  actions                      RecoveryAction[]
+  customer                     Customer               @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  merchant                     Merchant               @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  transaction                  Transaction            @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@index([merchantId])
+  @@index([customerId])
+  @@index([status])
+  @@index([issueType])
+  @@index([createdAt])
+  @@map("recovery_cases")
+}
+
+model RecoveryAction {
+  id             String               @id @default(cuid())
+  recoveryCaseId String
+  actionType     RecoveryActionType
+  status         RecoveryActionStatus @default(PENDING)
+  reason         String?
+  executedAt     DateTime?
+  recoveryCase   RecoveryCase         @relation(fields: [recoveryCaseId], references: [id], onDelete: Cascade)
+
+  @@index([recoveryCaseId])
+  @@index([status])
+  @@map("recovery_actions")
+}
+
+model AgentDecision {
+  id             String                @id @default(cuid())
+  recoveryCaseId String
+  recommendation RecommendedActionType
+  /// 0-100 confidence score for this recommendation.
+  confidence     Int
+  reasoning      String
+  createdAt      DateTime              @default(now())
+  recoveryCase   RecoveryCase          @relation(fields: [recoveryCaseId], references: [id], onDelete: Cascade)
+
+  @@index([recoveryCaseId])
+  @@index([createdAt])
+  @@map("agent_decisions")
+}
+
+/// One active guardrail configuration per merchant (see Phase 6 — Agent Policies).
+model AgentPolicy {
+  id                    String   @id @default(cuid())
+  merchantId            String   @unique
+  maxRetries            Int      @default(2)
+  maxReminders          Int      @default(2)
+  maxAutoRecoveryAmount Decimal  @default(5000) @db.Decimal(12, 2)
+  approvalThreshold     Decimal  @default(5000) @db.Decimal(12, 2)
+  stopAfterFailures     Int      @default(2)
+  humanApprovalRequired Boolean  @default(true)
+  merchant              Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@map("agent_policies")
+}
+
+model AuditLog {
+  id             String       @id @default(cuid())
+  recoveryCaseId String
+  actor          AuditActor
+  action         String
+  result         String
+  amount         Decimal?     @db.Decimal(12, 2)
+  metadata       Json?
+  createdAt      DateTime     @default(now())
+  recoveryCase   RecoveryCase @relation(fields: [recoveryCaseId], references: [id], onDelete: Cascade)
+
+  @@index([recoveryCaseId])
+  @@index([actor])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+enum CustomerSegment {
+  NEW
+  RETURNING
+  VIP
+}
+
+enum TransactionStatus {
+  SUCCESS
+  FAILED
+  ABANDONED
+  PENDING
+}
+
+enum IssueType {
+  PAYMENT_FAILURE
+  CHECKOUT_ABANDONMENT
+  SUBSCRIPTION_FAILURE
+  OVERDUE_RECEIVABLE
+}
+
+enum RecoveryCaseStatus {
+  NEW
+  ANALYZING
+  ACTION_READY
+  WAITING_APPROVAL
+  RECOVERING
+  RECOVERED
+  FAILED
+  ESCALATED
+  STOPPED
+}
+
+enum RecommendedActionType {
+  RETRY_PAYMENT
+  SEND_PAYMENT_LINK
+  SEND_REMINDER
+  ESCALATE
+  NO_ACTION
+}
+
+enum RecoveryActionType {
+  RETRY
+  PAYMENT_LINK
+  REMINDER
+  ESCALATE
+}
+
+enum RecoveryActionStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+enum AuditActor {
+  AGENT
+  POLICY_ENGINE
+  MERCHANT
+  RAZORPAY
+}

@@ -1,0 +1,55 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+
+/*
+ * RecoverAI design tokens.
+ * Palette: deep navy/near-black surfaces, off-white text, and four
+ * semantic accents with a fixed meaning used everywhere in the product:
+ *   cyan    = AI / system activity
+ *   emerald = money recovered / success
+ *   amber   = warning / approval required
+ *   coral   = revenue at risk / failure
+ */
+@theme {
+  /* Surfaces (near-black navy, control-room depth) */
+  --color-ink: #05080f;
+  --color-surface: #0b1220;
+  --color-surface-2: #111a2e;
+  --color-surface-3: #17223a;
+
+  /* Hairlines */
+  --color-line: #1e2a41;
+  --color-line-strong: #2a3a56;
+
+  /* Text (off-white primary, muted slate secondary) */
+  --color-fg: #e7eaf0;
+  --color-fg-muted: #8b96ab;
+  --color-fg-faint: #5b6478;
+
+  /* Semantic accents (fixed meaning — do not repurpose) */
+  --color-cyan: #2bd9ff;
+  --color-emerald: #34d399;
+  --color-amber: #fbbf24;
+  --color-coral: #ff6b5b;
+
+  /* Type */
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", monospace;
+}
+
+body {
+  background-color: var(--color-ink);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  /* Faint control-room dot grid — the one signature background texture,
+     used everywhere instead of gradients or decorative shapes. */
+  background-image: radial-gradient(rgba(231, 234, 240, 0.05) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Numeric/tabular figures (metrics, currency, IDs) always align on the mono face. */
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
