@@ -189,3 +189,5 @@ npm run build         # type-checks and builds to dist/
 - Backend endpoints for anything beyond the Overview dashboard
   (Revenue at Risk, Recovery Queue, Customers, Transactions, etc. all
   still run on frontend-local mock data)
+
+This project was specifically made for DEVPOST hackathon purpose.
